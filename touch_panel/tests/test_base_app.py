@@ -153,6 +153,77 @@ class TouchPanelBaseAppTests(unittest.TestCase):
         self.assertEqual(win.sim_pump_primary, 0.0)
         self.assertEqual(win.sim_pump_secondary, 0.0)
         self.assertEqual(win.sim_pump_tertiary, 0.0)
+        win.close()
+
+    def test_auto_only_mode_disables_manual_and_lofa_buttons(self) -> None:
+        if not _PYQT_AVAILABLE:
+            self.skipTest("PyQt5 not available")
+        from PyQt5.QtWidgets import QPushButton
+
+        win = TouchPanelBaseWindow(windowed=True)
+        try:
+            self.assertTrue(win.auto_only_mode)
+            start_btn = win.findChild(QPushButton, "hudStartBtn")
+            auto_btn = win.findChild(QPushButton, "hudAutoBtn")
+            lofa_btn = win.findChild(QPushButton, "hudLofaBtn")
+            credits_btn = win.findChild(QPushButton, "hudCreditsBtn")
+
+            self.assertFalse(start_btn.isEnabled())
+            self.assertFalse(lofa_btn.isEnabled())
+            self.assertTrue(auto_btn.isEnabled())
+            self.assertTrue(credits_btn.isEnabled())
+            self.assertIn("(Dinonaktifkan)", start_btn.text())
+            self.assertIn("(Dinonaktifkan)", lofa_btn.text())
+
+            # Guard blocks programmatic manual/lofa confirmation overlay & keeps dashboard index 1
+            win._show_confirmation_overlay("manual")
+            self.assertIsNone(getattr(win, "_pending_mode", None))
+            self.assertFalse(win._confirmation_overlay.isVisible())
+
+            win._show_confirmation_overlay("lofa")
+            self.assertIsNone(getattr(win, "_pending_mode", None))
+            self.assertFalse(win._confirmation_overlay.isVisible())
+
+            win._update_ui_displays()
+            self.assertEqual(win.body_stack.currentIndex(), 1)
+
+            # Auto mode confirmation and reset flow still work normally
+            auto_btn.click()
+            self.assertEqual(win._pending_mode, "auto")
+            self.assertTrue(win._confirmation_overlay.isVisible())
+
+            win._confirm_mode()
+            self.assertTrue(win.sim_auto_running)
+            self.assertEqual(win.sim_mode, "Otomatis")
+            self.assertEqual(win.body_stack.currentIndex(), 1)
+
+            win._execute_action("REACTOR_RESET")
+            self.assertEqual(win.stacked_widget.currentIndex(), 0)
+        finally:
+            win.close()
+
+    def test_auto_only_mode_false_restores_all_three_modes(self) -> None:
+        if not _PYQT_AVAILABLE:
+            self.skipTest("PyQt5 not available")
+        from PyQt5.QtWidgets import QPushButton
+
+        win = TouchPanelBaseWindow(windowed=True, auto_only_mode=False)
+        try:
+            start_btn = win.findChild(QPushButton, "hudStartBtn")
+            auto_btn = win.findChild(QPushButton, "hudAutoBtn")
+            lofa_btn = win.findChild(QPushButton, "hudLofaBtn")
+
+            self.assertTrue(start_btn.isEnabled())
+            self.assertTrue(auto_btn.isEnabled())
+            self.assertTrue(lofa_btn.isEnabled())
+            self.assertEqual(start_btn.text(), "Mulai Mode\nManual")
+            self.assertEqual(lofa_btn.text(), "Simulasi\nLOFA")
+
+            start_btn.click()
+            self.assertEqual(win._pending_mode, "manual")
+            self.assertTrue(win._confirmation_overlay.isVisible())
+        finally:
+            win.close()
 
 
 if __name__ == "__main__":

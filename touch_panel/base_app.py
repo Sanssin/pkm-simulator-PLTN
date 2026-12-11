@@ -78,6 +78,7 @@ except ImportError:  # pragma: no cover - fallback for direct execution
 
 WINDOW_WIDTH = 1280
 WINDOW_HEIGHT = 800
+AUTO_ONLY_MODE = True  # Ubah ke False untuk mengaktifkan kembali tombol Mode Manual & Simulasi LOFA
 
 
 @dataclass(frozen=True)
@@ -180,13 +181,15 @@ class TouchPanelBaseWindow(QMainWindow):
         layout_spec: Optional[TouchPanelLayoutSpec] = None, 
         windowed: bool = False, 
         screen_idx: int = 0,
-        target_screen_name: Optional[str] = None
+        target_screen_name: Optional[str] = None,
+        auto_only_mode: Optional[bool] = None
     ) -> None:
         super().__init__()
         self.layout_spec = layout_spec or get_layout_spec()
         self.windowed = windowed
         self.screen_idx = screen_idx
         self.target_screen_name = target_screen_name
+        self.auto_only_mode = AUTO_ONLY_MODE if auto_only_mode is None else auto_only_mode
         self._target_screen_name = None
         self._startup_time = time.time()
         self._disconnect_counter = 0
@@ -463,7 +466,8 @@ class TouchPanelBaseWindow(QMainWindow):
         btn_layout.setAlignment(Qt.AlignCenter)
         btn_layout.setSpacing(40)
         
-        start_btn = QPushButton("Mulai Mode\nManual")
+        manual_label = "Mulai Mode\nManual\n(Dinonaktifkan)" if self.auto_only_mode else "Mulai Mode\nManual"
+        start_btn = QPushButton(manual_label)
         start_btn.setObjectName("hudStartBtn")
         start_btn.setFixedSize(420, 240)
         start_btn.setStyleSheet("""
@@ -476,8 +480,16 @@ class TouchPanelBaseWindow(QMainWindow):
             }
             QPushButton:hover { background-color: #2563EB; }
             QPushButton:pressed { background-color: #1D4ED8; }
+            QPushButton:disabled {
+                background-color: #E2E8F0;
+                color: #94A3B8;
+                font-size: 32px;
+                border: 2px solid #CBD5E1;
+            }
         """)
         start_btn.clicked.connect(lambda _, m="manual": self._show_confirmation_overlay(m))
+        if self.auto_only_mode:
+            start_btn.setEnabled(False)
         
         auto_btn = QPushButton("Mulai Mode\nOtomatis")
         auto_btn.setObjectName("hudAutoBtn")
@@ -495,7 +507,8 @@ class TouchPanelBaseWindow(QMainWindow):
         """)
         auto_btn.clicked.connect(lambda _, m="auto": self._show_confirmation_overlay(m))
         
-        lofa_btn = QPushButton("Simulasi\nLOFA")
+        lofa_label = "Simulasi\nLOFA\n(Dinonaktifkan)" if self.auto_only_mode else "Simulasi\nLOFA"
+        lofa_btn = QPushButton(lofa_label)
         lofa_btn.setObjectName("hudLofaBtn")
         lofa_btn.setFixedSize(420, 240)
         lofa_btn.setStyleSheet("""
@@ -508,8 +521,16 @@ class TouchPanelBaseWindow(QMainWindow):
             }
             QPushButton:hover { background-color: #DC2626; }
             QPushButton:pressed { background-color: #B91C1C; }
+            QPushButton:disabled {
+                background-color: #E2E8F0;
+                color: #94A3B8;
+                font-size: 32px;
+                border: 2px solid #CBD5E1;
+            }
         """)
         lofa_btn.clicked.connect(lambda _, m="lofa": self._show_confirmation_overlay(m))
+        if self.auto_only_mode:
+            lofa_btn.setEnabled(False)
         
         btn_layout.addWidget(start_btn)
         btn_layout.addWidget(auto_btn)
@@ -635,6 +656,8 @@ class TouchPanelBaseWindow(QMainWindow):
         return hud
 
     def _show_confirmation_overlay(self, mode: str) -> None:
+        if self.auto_only_mode and mode in ("manual", "lofa"):
+            return
         self._pending_mode = mode
         if mode == "manual":
             self._overlay_title.setText("Petunjuk Operasi Manual")
@@ -683,6 +706,8 @@ class TouchPanelBaseWindow(QMainWindow):
     def _confirm_mode(self) -> None:
         mode = getattr(self, '_pending_mode', None)
         self._cancel_confirmation()
+        if self.auto_only_mode and mode in ("manual", "lofa"):
+            return
         if mode == "manual":
             self._start_manual_mode()
         elif mode == "auto":
@@ -1613,7 +1638,7 @@ class TouchPanelBaseWindow(QMainWindow):
 
     def _update_ui_displays(self) -> None:
         if hasattr(self, 'body_stack'):
-            if self._is_auto_running():
+            if self.auto_only_mode or self._is_auto_running():
                 self.body_stack.setCurrentIndex(1)
             else:
                 self.body_stack.setCurrentIndex(0)
