@@ -83,6 +83,7 @@ PWM_MIN = 0
 PWM_MAX = 100            # Percentage
 PWM_STARTUP_STEP = 10
 PWM_SHUTDOWN_STEP = 5
+TURBINE_MAX_PWM = 75.0   # Batas maksimum PWM fisik motor turbin (%) saat simulasi 100%
 
 # ============================================
 # Timing Configuration (seconds)

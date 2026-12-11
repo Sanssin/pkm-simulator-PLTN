@@ -29,6 +29,7 @@ class MotorController:
             'pump_tertiary': 27,
             'turbine': 26
         })
+        TURBINE_MAX_PWM = float(getattr(config, 'TURBINE_MAX_PWM', 75.0))
     except ImportError:
         MOTOR_PINS = {
             'pump_primary': 17,
@@ -36,6 +37,7 @@ class MotorController:
             'pump_tertiary': 27,
             'turbine': 26
         }
+        TURBINE_MAX_PWM = 75.0
     
     def __init__(self, pi_instance=None):
         self.mock_mode = not PIGPIO_AVAILABLE
@@ -79,10 +81,10 @@ class MotorController:
             logger.error(f"Unknown motor: {motor_name}")
             return
             
-        # Constrain speed between 0 and 100
+        # Constrain speed between 0 and 100, then scale physical turbine PWM cap
         speed_percent = max(0.0, min(100.0, float(speed_percent)))
-        
-        # No specific software cap needed; turbine is now a smaller motor safe at 100%
+        if motor_name == 'turbine':
+            speed_percent = speed_percent * (self.TURBINE_MAX_PWM / 100.0)
         self.current_speeds[motor_name] = speed_percent
         
         if not self.mock_mode:
